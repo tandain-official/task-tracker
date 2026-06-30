@@ -1,0 +1,128 @@
+.toast-container {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: none; /* Let clicks pass through empty space */
+}
+
+.toast-card {
+  pointer-events: auto; /* Enable clicks on the toast itself */
+  display: flex;
+  align-items: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  padding: 12px 16px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  min-width: 300px;
+  max-width: 400px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Animations */
+.toast-enter {
+  animation: slideInRight 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.toast-exit {
+  animation: fadeOutRight 0.3s ease-in forwards;
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeOutRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+/* Content */
+.toast-icon-wrapper {
+  margin-right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toast-message {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.toast-close {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  margin-left: 12px;
+  transition: all 0.2s;
+}
+
+.toast-close:hover {
+  background: var(--bg-body);
+  color: var(--text-primary);
+}
+
+/* Colors for specific types */
+.toast-icon.success {
+  color: #10B981; /* Green */
+}
+.toast-icon.error {
+  color: #EF4444; /* Red */
+}
+.toast-icon.warning {
+  color: #F59E0B; /* Yellow */
+}
+.toast-icon.info {
+  color: #3B82F6; /* Blue */
+}
+
+/* Optional left color bar */
+.toast-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+
+.toast-card.success::before {
+  background-color: #10B981;
+}
+.toast-card.error::before {
+  background-color: #EF4444;
+}
+.toast-card.warning::before {
+  background-color: #F59E0B;
+}
+.toast-card.info::before {
+  background-color: #3B82F6;
+}

@@ -1,0 +1,55 @@
+                  <input type="text" placeholder="Search tickets, logs..." />
+                </div>
+                <div ref={filterMenuRef} style={{ position: 'relative' }}>
+                  <button className="input-group" onClick={() => setShowFilterMenu(!showFilterMenu)} style={{padding: '0', width: '38px', height: '38px', boxSizing: 'border-box', background: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-color)', borderRadius: '12px', color: 'var(--text-secondary)'}} title="Filters">
+                    <Filter size={18} />
+                  </button>
+                  {showFilterMenu && (
+                    <div style={{
+                      position: 'absolute',
+                      top: '100%',
+                      right: 0,
+                      marginTop: '8px',
+                      width: '240px',
+                      background: 'white',
+                      borderRadius: '12px',
+                      boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+                      zIndex: 100,
+                      border: '1px solid var(--border-color)',
+                      padding: '16px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '12px'
+                    }}>
+                      <div style={{fontSize: '13px', fontWeight: '500', color: 'var(--text-primary)', marginBottom: '4px'}}>Filter By</div>
+                      <div className="input-group" style={{padding: '8px 12px', background: 'var(--bg-body)'}}>
+                        <select value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)} style={{fontSize: '13px', paddingRight: '24px'}}>
+                          <option value="All">All Priorities</option>
+                          <option value="P1">P1 (High)</option>
+                          <option value="P2">P2 (Medium)</option>
+                          <option value="P3">P3 (Low)</option>
+                        </select>
+                      </div>
+                      <div className="input-group" style={{padding: '8px 12px', background: 'var(--bg-body)'}}>
+                        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{fontSize: '13px', paddingRight: '24px'}}>
+                          <option value="All">All Statuses</option>
+                          <option value="Pending">Pending</option>
+                          <option value="In Progress">In Progress</option>
+                          <option value="In Review">In Review</option>
+                          <option value="Unresolved">Unresolved</option>
+                          <option value="Completed">Completed</option>
+                        </select>
+                      </div>
+                      <div className="input-group" style={{padding: '8px 12px', background: 'var(--bg-body)'}}>
+                        <select value={filterAssignee} onChange={(e) => setFilterAssignee(e.target.value)} style={{fontSize: '13px', paddingRight: '24px'}}>
+                          <option value="All">All Assignees</option>
+                          <option value="John Admin">John Admin</option>
+                          <option value="Sarah Connor">Sarah Connor</option>
+                          <option value="Mike Ross">Mike Ross</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
