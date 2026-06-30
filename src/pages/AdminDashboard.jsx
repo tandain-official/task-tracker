@@ -3,6 +3,7 @@ import {
   Building, Users, Activity, Settings, BarChart2, Plus, Edit, FileText, LayoutDashboard, LogOut, Search, Filter, ChevronLeft, ChevronRight, ChevronDown, TrendingUp, Star, Globe, ShieldCheck, CheckCircle2, Target, Trophy, Award, MoreHorizontal, Scale, History, Shield, Trash2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { supabase } from '../supabaseClient';
 import '../App.css';
 
 export default function AdminDashboard() {
@@ -70,23 +71,76 @@ export default function AdminDashboard() {
   const [userRoleFilter, setUserRoleFilter] = useState('All');
   const [userStatusFilter, setUserStatusFilter] = useState('All');
 
-  // Recent Activities Mock Data
-  const recentActivities = [
-    { id: 1, client: 'Stellar Core 4', initial: 'S', activity: 'Completed task "Fix Login Authentication Bug"', user: 'John Doe', time: '2 mins ago', status: 'Completed', color: '#10b981' },
-    { id: 2, client: 'Nova Systems 5', initial: 'N', activity: 'Moved "Homepage Redesign" to In Progress', user: 'Sarah Connor', time: '15 mins ago', status: 'In Progress', color: '#f59e0b' },
-    { id: 3, client: 'Zenith Labs 7', initial: 'Z', activity: 'Requested review for "Payment Integration"', user: 'Harvey Specter', time: '1 hour ago', status: 'In Review', color: '#3b82f6' },
-    { id: 4, client: 'Nexus Dynamics 6', initial: 'N', activity: 'Created new bug ticket "Navbar overflow"', user: 'Mike Ross', time: '2 hours ago', status: 'Pending', color: '#94a3b8' },
-    { id: 5, client: 'Apex Solutions 8', initial: 'A', activity: 'Reopened task "Data Migration Script"', user: 'System', time: '4 hours ago', status: 'Unresolved', color: '#ef4444' },
-  ];
+  // Database States
+  const [clients, setClients] = useState([]);
+  const [usersList, setUsersList] = useState([]);
+  const [rolesList, setRolesList] = useState([]);
+  const [recentActivities, setRecentActivities] = useState([]);
+  const [taskData, setTaskData] = useState({
+    'Today': { completed: 0, total: 0 },
+    'This Week': { completed: 0, total: 0 },
+    'This Month': { completed: 0, total: 0 },
+    'All Time': { completed: 0, total: 0 },
+    'Custom Date': { completed: 0, total: 0 }
+  });
+
+  const fetchData = async () => {
+    try {
+      const { data: clientsData } = await supabase.from('clients').select('*');
+      if (clientsData) setClients(clientsData.map(c => ({
+        id: c.id,
+        name: c.name,
+        tier: c.tier,
+        tenants: c.tenants_count,
+        users: c.users_count,
+        status: c.status,
+        logo_url: c.logo_url
+      })));
+
+      const { data: rolesData } = await supabase.from('roles').select('*');
+      if (rolesData) setRolesList(rolesData.map(r => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        permissionsList: r.permissions_list || [],
+        users: 0 
+      })));
+
+      const { data: usersData } = await supabase.from('users_list').select('*, roles(name), clients(name)');
+      if (usersData) {
+        setUsersList(usersData.map(u => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          role: u.roles?.name || 'Unknown',
+          client: u.clients?.name || 'Unknown',
+          status: u.status
+        })));
+      }
+
+      const { data: actData } = await supabase.from('activities').select('*, users_list(name), clients(name)').order('created_at', { ascending: false }).limit(10);
+      if (actData) {
+        setRecentActivities(actData.map((a) => ({
+          id: a.id,
+          client: a.clients?.name || 'Unknown',
+          initial: (a.users_list?.name || 'U')[0],
+          activity: a.activity_desc,
+          user: a.users_list?.name || 'System',
+          time: new Date(a.created_at).toLocaleDateString(),
+          status: a.status,
+          color: a.color || '#94a3b8'
+        })));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
 
   // Task Progress Logic (Mocked based on filter)
-  const taskData = {
-    'Today': { completed: 15, total: 20 },
-    'This Week': { completed: 110, total: 125 },
-    'This Month': { completed: 850, total: 950 },
-    'All Time': { completed: 12400, total: 15000 },
-    'Custom Date': { completed: 420, total: 500 }
-  };
   const rawCompleted = taskData[timeFilter].completed;
   const rawTotal = taskData[timeFilter].total;
   
@@ -94,7 +148,7 @@ export default function AdminDashboard() {
   const taskCompletedCount = formatNumber(rawCompleted);
   const taskTotalCount = formatNumber(rawTotal);
   
-  const taskCompletedPercentage = Math.round((rawCompleted / rawTotal) * 100);
+  const taskCompletedPercentage = rawTotal > 0 ? Math.round((rawCompleted / rawTotal) * 100) : 0;
   
   const getProgressColor = (percent) => {
     if (percent < 40) return '#ef4444'; // Red (Poor)
@@ -144,36 +198,7 @@ export default function AdminDashboard() {
     return pages;
   };
 
-  const clients = React.useMemo(() => {
-    const baseNames = ['AetherTech', 'PixelForge', 'Quantum UI', 'Stellar Core', 'Nova Systems', 'Nexus Dynamics', 'Zenith Labs', 'Apex Solutions'];
-    const tiers = ['High', 'High', 'Mid', 'Low'];
-    const statuses = ['Active', 'Active', 'Active', 'Inactive'];
-    return Array.from({ length: 110 }).map((_, i) => ({
-      name: `${baseNames[i % baseNames.length]} ${i + 1}`,
-      tier: tiers[i % tiers.length],
-      tenants: Math.floor(Math.random() * 50) + 1,
-      users: Math.floor(Math.random() * 200) + 10,
-      status: statuses[i % statuses.length]
-    }));
-  }, []);
 
-  const usersList = React.useMemo(() => {
-    const firstNames = ['John', 'Sarah', 'Mike', 'Rachel', 'Harvey', 'Donna', 'Louis', 'Jessica', 'Katrina', 'Alex'];
-    const lastNames = ['Admin', 'Connor', 'Ross', 'Zane', 'Specter', 'Paulsen', 'Litt', 'Pearson', 'Bennett', 'Williams'];
-    const roles = ['Client Admin', 'Developer', 'QA', 'Project Manager', 'Viewer'];
-    const statuses = ['Active', 'Active', 'Active', 'Inactive', 'Pending'];
-    return Array.from({ length: 110 }).map((_, i) => {
-      const first = firstNames[i % firstNames.length];
-      const last = lastNames[i % lastNames.length];
-      return {
-        name: `${first} ${last} ${i + 1}`,
-        email: `${first.toLowerCase()}.${last.toLowerCase()}${i + 1}@example.com`,
-        role: roles[i % roles.length],
-        client: clients[i % clients.length].name,
-        status: statuses[i % statuses.length]
-      };
-    });
-  }, [clients]);
 
   const filteredClients = clients.filter(c => {
     const matchesSearch = c.name.toLowerCase().includes(clientSearch.toLowerCase());
@@ -193,17 +218,7 @@ export default function AdminDashboard() {
   const totalUsersPages = Math.ceil(filteredUsers.length / usersPerPage);
   const paginatedUsers = filteredUsers.slice((usersPage - 1) * usersPerPage, usersPage * usersPerPage);
 
-  const rolesList = React.useMemo(() => {
-    return [
-      { name: 'Super Admin', description: 'Full system access and configuration', permissionsList: ['View Tasks', 'Create Tasks', 'Edit Tasks', 'Delete Tasks', 'Manage Users', 'View Reports', 'Edit Projects', 'Manage Billing'], users: 2 },
-      { name: 'Client Admin', description: 'Manage client users and projects', permissionsList: ['View Tasks', 'Create Tasks', 'Edit Tasks', 'Manage Users', 'View Reports', 'Edit Projects'], users: 45 },
-      { name: 'Project Manager', description: 'Create and assign tasks, view all reports', permissionsList: ['View Tasks', 'Create Tasks', 'Edit Tasks', 'Delete Tasks', 'View Reports'], users: 120 },
-      { name: 'Developer', description: 'Update task status, add comments, view code', permissionsList: ['View Tasks', 'Edit Tasks'], users: 350 },
-      { name: 'QA', description: 'Create bug tickets, verify fixes', permissionsList: ['View Tasks', 'Create Tasks', 'Edit Tasks'], users: 85 },
-      { name: 'Viewer', description: 'Read-only access to assigned projects', permissionsList: ['View Tasks'], users: 210 },
-      { name: 'External Auditor', description: 'Read-only access to reports and logs', permissionsList: ['View Tasks', 'View Reports'], users: 12 },
-    ];
-  }, []);
+
 
   const filteredRoles = rolesList.filter(r => r.name.toLowerCase().includes(roleSearch.toLowerCase()));
   const totalRolesPages = Math.ceil(filteredRoles.length / rolesPerPage);
@@ -1174,7 +1189,13 @@ export default function AdminDashboard() {
                   }}>
                     <input type="checkbox" style={{cursor: 'pointer', width: '16px', height: '16px', accentColor: 'var(--accent-blue)', flexShrink: 0}} checked={selectedClients.includes(client.name)} onChange={(e) => setSelectedClients(prev => e.target.checked ? [...prev, client.name] : prev.filter(n => n !== client.name))} />
                     <div style={{flex: 1, display: 'flex', alignItems: 'center', gap: '16px', fontWeight: '600', color: 'var(--text-primary)', fontSize: '15px'}}>
-                      <div style={{width: 36, height: 36, background: 'var(--accent-dark)', color: 'white', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', fontWeight: '800', flexShrink: 0}}>{client.name[0]}</div>
+                      {client.logo_url ? (
+                        <div style={{width: 36, height: 36, borderRadius: '8px', overflow: 'hidden', flexShrink: 0, border: '1px solid #e2e8f0'}}>
+                          <img src={client.logo_url} alt={client.name} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+                        </div>
+                      ) : (
+                        <div style={{width: 36, height: 36, background: 'var(--accent-dark)', color: 'white', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', fontWeight: '800', flexShrink: 0}}>{client.name[0]}</div>
+                      )}
                       {client.name}
                     </div>
                     <div style={{width: '100px', fontSize: '14px', color: 'var(--text-secondary)'}}>{client.tier}</div>
@@ -1396,19 +1417,65 @@ export default function AdminDashboard() {
             style={{width: '400px', padding: '32px', background: 'white'}}
           >
             <h2 style={{marginBottom: '24px'}}>{editingClient ? 'Edit Client' : 'Add New Client'}</h2>
-            <form onSubmit={(e) => { e.preventDefault(); setShowClientModal(false); }}>
+            <form onSubmit={async (e) => { 
+              e.preventDefault(); 
+              const name = e.target.elements.clientName.value;
+              const fileInput = document.getElementById('logo-upload');
+              let logoUrl = editingClient?.logo_url || null;
+              
+              try {
+                if (fileInput.files && fileInput.files[0]) {
+                  const file = fileInput.files[0];
+                  const fileExt = file.name.split('.').pop();
+                  const fileName = `${Math.random()}.${fileExt}`;
+                  const filePath = `${fileName}`;
+
+                  const { error: uploadError } = await supabase.storage
+                    .from('client-logos')
+                    .upload(filePath, file);
+
+                  if (uploadError) throw uploadError;
+                  
+                  const { data } = supabase.storage.from('client-logos').getPublicUrl(filePath);
+                  logoUrl = data.publicUrl;
+                }
+
+                if (editingClient) {
+                  await supabase.from('clients').update({ name, logo_url: logoUrl }).eq('id', editingClient.id);
+                } else {
+                  await supabase.from('clients').insert([{ name, tier: 'Mid', status: 'Active', logo_url: logoUrl }]);
+                }
+                fetchData();
+              } catch(err) { console.error('Error saving client:', err); }
+              setShowClientModal(false); 
+            }}>
               <div className="input-group" style={{marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px'}}>
                 <div style={{width: '48px', height: '48px', borderRadius: '12px', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', border: '1px dashed #cbd5e1', cursor: 'pointer', overflow: 'hidden'}} onClick={() => document.getElementById('logo-upload').click()}>
-                  <span style={{fontSize: '24px'}}>+</span>
+                  {editingClient && editingClient.logo_url ? (
+                     <img src={editingClient.logo_url} alt="Logo" style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+                  ) : (
+                     <span style={{fontSize: '24px'}} id="logo-preview">+</span>
+                  )}
                 </div>
                 <div style={{flex: 1}}>
                   <div style={{fontSize: '13px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '4px'}}>Upload Logo</div>
                   <div style={{fontSize: '11px', color: 'var(--text-secondary)'}}>Format: PNG, JPG (Max 2MB)</div>
-                  <input type="file" id="logo-upload" style={{display: 'none'}} accept="image/png, image/jpeg" />
+                  <input type="file" id="logo-upload" style={{display: 'none'}} accept="image/png, image/jpeg" onChange={(e) => {
+                    const file = e.target.files[0];
+                    if(file) {
+                      const reader = new FileReader();
+                      reader.onload = function(evt) {
+                        const preview = document.getElementById('logo-preview');
+                        if(preview) preview.innerHTML = '<img src="' + evt.target.result + '" style="width:100%;height:100%;object-fit:cover;" />';
+                        else e.target.parentElement.previousSibling.innerHTML = '<img src="' + evt.target.result + '" style="width:100%;height:100%;object-fit:cover;" />';
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }} />
                 </div>
               </div>
               <div className="input-group" style={{marginBottom: '24px'}}>
-                <input type="text" placeholder="Client Name" defaultValue={editingClient?.name || ''} required style={{background: 'transparent', border: 'none', outline: 'none', width: '100%', color: 'var(--text-primary)'}} />
+                <input name="clientName" type="text" placeholder="Client Name" defaultValue={editingClient?.name || ''} required style={{background: 'transparent', border: 'none', outline: 'none', width: '100%', color: 'var(--text-primary)'}} />
               </div>
               <div className="flex-between">
                 <button type="button" onClick={() => setShowClientModal(false)} style={{color: 'var(--text-secondary)'}}>Cancel</button>
@@ -1434,9 +1501,25 @@ export default function AdminDashboard() {
             style={{width: '400px', padding: '32px', background: 'white'}}
           >
             <h2 style={{marginBottom: '24px'}}>{editingUser ? 'Edit User' : 'Create User'}</h2>
-            <form onSubmit={(e) => { e.preventDefault(); setShowUserModal(false); }}>
+            <form onSubmit={async (e) => { 
+              e.preventDefault(); 
+              const name = e.target.elements.userName?.value || 'New User';
+              const email = e.target.elements.userEmail.value;
+              try {
+                if (editingUser) {
+                  await supabase.from('users_list').update({ name, email }).eq('id', editingUser.id);
+                } else {
+                  await supabase.from('users_list').insert([{ name, email, status: 'Active' }]);
+                }
+                fetchData();
+              } catch(err) { console.error(err); }
+              setShowUserModal(false); 
+            }}>
               <div className="input-group" style={{marginBottom: '16px'}}>
-                <input type="email" placeholder="User Email" defaultValue={editingUser?.email || ''} required />
+                <input name="userName" type="text" placeholder="User Name" defaultValue={editingUser?.name || ''} required style={{background: 'transparent', border: 'none', outline: 'none', width: '100%', color: 'var(--text-primary)'}} />
+              </div>
+              <div className="input-group" style={{marginBottom: '16px'}}>
+                <input name="userEmail" type="email" placeholder="User Email" defaultValue={editingUser?.email || ''} required style={{background: 'transparent', border: 'none', outline: 'none', width: '100%', color: 'var(--text-primary)'}} />
               </div>
               <div style={{marginBottom: '24px'}}>
                 <label style={{fontSize: '13px', fontWeight: '600', color: '#1e293b', marginBottom: '8px', display: 'block'}}>Client Assignments</label>
@@ -1524,12 +1607,25 @@ export default function AdminDashboard() {
             style={{width: '440px', padding: '32px', background: 'white'}}
           >
             <h2 style={{marginBottom: '24px'}}>{editingRole ? 'Edit Role' : 'Create Role'}</h2>
-            <form onSubmit={(e) => { e.preventDefault(); setShowRoleModal(false); }}>
+            <form onSubmit={async (e) => { 
+              e.preventDefault(); 
+              const name = e.target.elements.roleName.value;
+              const description = e.target.elements.roleDesc.value;
+              try {
+                if (editingRole) {
+                  await supabase.from('roles').update({ name, description }).eq('id', editingRole.id);
+                } else {
+                  await supabase.from('roles').insert([{ name, description, permissions_list: [] }]);
+                }
+                fetchData();
+              } catch(err) { console.error(err); }
+              setShowRoleModal(false); 
+            }}>
               <div className="input-group" style={{marginBottom: '16px'}}>
-                <input type="text" placeholder="Role Name" defaultValue={editingRole?.name || ''} required style={{background: 'transparent', border: 'none', outline: 'none', width: '100%', color: 'var(--text-primary)'}} />
+                <input name="roleName" type="text" placeholder="Role Name" defaultValue={editingRole?.name || ''} required style={{background: 'transparent', border: 'none', outline: 'none', width: '100%', color: 'var(--text-primary)'}} />
               </div>
               <div className="input-group" style={{marginBottom: '16px'}}>
-                <input type="text" placeholder="Role Description" defaultValue={editingRole?.description || ''} required style={{background: 'transparent', border: 'none', outline: 'none', width: '100%', color: 'var(--text-primary)'}} />
+                <input name="roleDesc" type="text" placeholder="Role Description" defaultValue={editingRole?.description || ''} required style={{background: 'transparent', border: 'none', outline: 'none', width: '100%', color: 'var(--text-primary)'}} />
               </div>
               
               <div style={{marginBottom: '24px'}}>
